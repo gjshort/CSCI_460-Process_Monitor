@@ -58,6 +58,37 @@ static int print_proc_stat(uid_t user_id, long pid)
     long num_threads;
     unsigned long long starttime;
 
+    // Find index bounds of process name
+    int open_paren_idx = -1;
+    int close_paren_idx = -1;
+    int name_len = 0;
+    for (unsigned i = 0; i < sizeof(buffer); i++)
+    {
+        // First instance of '('
+        if (buffer[i] == '(' && open_paren_idx == -1) open_paren_idx = i;
+        
+        // Last instance of ')'
+        if (buffer[i] == ')') close_paren_idx = i;
+    }
+    
+    // String length error checking
+    name_len = close_paren_idx - open_paren_idx - 1;
+    // Indices not found
+    if (open_paren_idx == -1 || close_paren_idx == -1)
+    {
+        goto error;
+    }
+    // String too large
+    else if (name_len > 15)
+    {
+        goto error;
+    }
+
+    // Copy process name and print
+    strncpy(name, buffer + open_paren_idx + 1, name_len);
+    name[name_len] = '\0';
+    printf("Process Name: %s\n", name);
+
     // Parse PID
     token = strtok(buffer, " ");
     if (token != NULL)
@@ -69,29 +100,19 @@ static int print_proc_stat(uid_t user_id, long pid)
         else { goto error; }
     }
     else { goto error; }
-
-    // Parse process name (could contain spaces or parentheses).
-    // Comes wrapped in parentheses
-    token = strtok(NULL, " ");
-    if (token != NULL)
-    {
-        token[strlen(token) - 1] = '\0'; // Removing ending parentheses
-        if (sscanf(token, "(%15[^\n]", name) == 1) // Allow whitespace except newline
-        {
-            printf("Name: %s\n", name);
-        }
-        else { goto error; }
-    }
-    else { goto error; }
     
-    // ---- TODO ---- 
-    // Parse remainder of record on whitespace and string skipping
-    int scan_match = sscanf(token, " %c %d %*s %*s %*s %*s %*s %*s %*s %*s %*s %lu %lu %*s %*s %ld %ld %ld %*s %llu %*s", 
+    // Parse and Print remaining relevant fields
+    int scan_match = sscanf(buffer + close_paren_idx + 1, " %c %d %*s %*s %*s %*s %*s %*s %*s %*s %*s %lu %lu %*s %*s %ld %ld %ld %*s %llu %*s", 
                             &state, &ppid, &utime, &stime, &priority, &nice, &num_threads, &starttime);
     
     if (scan_match == num_fields - 2)
     {
-        printf("%c %d %lu %lu %ld %ld %ld %llu\n", state, ppid, utime, stime, priority, nice, num_threads, starttime);
+        long ticks_per_sec = sysconf(_SC_CLK_TCK);
+        unsigned long cpu_time = (utime + stime) / ticks_per_sec;
+        printf("%lu %lu\n", utime, stime);
+
+        printf("State: %c\nPPID: %d\nCPU Time: %lu\n", state, ppid, cpu_time);
+        printf("Priority: %ld\nNice: %ld\nNum Threads: %ld\nStart Time: %llu\n", priority, nice, num_threads, starttime);
     }
     else 
     {
