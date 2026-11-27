@@ -220,6 +220,46 @@ static int print_proc_status(uid_t user_id, long pid)
     return 0;
 }
 
+
+static int print_proc_cmdline(long pid)
+{
+    // Create file path to /proc/pid/cmdline
+    char path[128];
+    int n = snprintf(path, sizeof(path), "/proc/%ld/cmdline", pid);
+    if (n < 0 || (size_t)n >= sizeof(path))
+    {
+        perror("Invalid /proc/<pid>/cmdline path");
+        return -1;
+    }
+    
+    // Open proc's status file
+    FILE *proc_file = fopen(path, "r");
+    if (proc_file == NULL)
+    {
+        perror("Could not open /proc/PID/cmdline for some process");
+        return -1;
+    }
+
+    char file_char;
+
+    while (fread(&file_char, sizeof(char), 1, proc_file) != 0)
+    {
+        if (file_char == '\0')
+        {
+            printf("\n");
+        }
+        else
+        {
+            printf("%c", file_char);
+        }
+    }
+
+    fclose(proc_file);
+    return 0;
+
+}
+
+
 // Provided Helper Function:
 // Check if a string is only digits
 static int digits_only(const char *s)
@@ -410,4 +450,18 @@ void print_pid_stat(uid_t user_id, long pid)
         printf("PID %ld not in /proc\n", pid);
     }
 
+}
+
+
+// FOR command: cmdline <PID>
+void print_pid_cmdline(long pid)
+{
+    if (pid_in_proc(pid))
+    {
+        print_proc_cmdline(pid);
+    }
+    else
+    {
+        printf("PID %ld not in /proc\n", pid);
+    }
 }
