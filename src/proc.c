@@ -240,8 +240,9 @@ static int print_proc_cmdline(long pid)
         return -1;
     }
 
+    // Print each byte at a time and separate fields with newline
+    // instead of NULL
     char file_char;
-
     while (fread(&file_char, sizeof(char), 1, proc_file) != 0)
     {
         if (file_char == '\0')
@@ -252,6 +253,38 @@ static int print_proc_cmdline(long pid)
         {
             printf("%c", file_char);
         }
+    }
+
+    fclose(proc_file);
+    return 0;
+
+}
+
+
+static int print_proc_maps(long pid)
+{
+    // Create file path to /proc/pid/maps
+    char path[128];
+    int n = snprintf(path, sizeof(path), "/proc/%ld/maps", pid);
+    if (n < 0 || (size_t)n >= sizeof(path))
+    {
+        perror("Invalid /proc/<pid>/maps path");
+        return -1;
+    }
+    
+    // Open proc's status file
+    FILE *proc_file = fopen(path, "r");
+    if (proc_file == NULL)
+    {
+        perror("Could not open /proc/PID/maps for some process");
+        return -1;
+    }
+
+    char buffer[4096];
+
+    while (fgets(buffer, sizeof(buffer), proc_file) != NULL)
+    {
+        printf("%s", buffer);
     }
 
     fclose(proc_file);
@@ -459,6 +492,20 @@ void print_pid_cmdline(long pid)
     if (pid_in_proc(pid))
     {
         print_proc_cmdline(pid);
+    }
+    else
+    {
+        printf("PID %ld not in /proc\n", pid);
+    }
+}
+
+
+// FOR command: maps <PID>
+void print_pid_maps(long pid)
+{
+    if (pid_in_proc(pid))
+    {
+        print_proc_maps(pid);
     }
     else
     {

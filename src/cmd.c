@@ -9,7 +9,7 @@ static const char *list = "list";
 static const char *status = "status";
 static const char *stat = "stat";
 static const char *cmdline = "cmdline";
-static const char *maps = "maps PID";
+static const char *maps = "maps";
 static const char *fd = "fd PID";
 static const char *tasks = "tasks PID";
 static const char *cpu = "cpuinfo";
@@ -108,7 +108,7 @@ int cmd_mode()
                 else if (strncmp(cmd, maps, INPUT_BUF_SIZE) == 0)
                 {
                     // Display maps info
-                    printf("%d\n", arg);
+                    print_pid_maps(arg);
                 }
                 else if (strncmp(cmd, fd, INPUT_BUF_SIZE) == 0)
                 {
