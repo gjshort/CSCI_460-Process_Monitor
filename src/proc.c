@@ -1,3 +1,8 @@
+/**
+ * @file proc.c
+ * @brief Process information and /proc filesystem access functions.
+ */
+
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -8,18 +13,26 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include "proc.h"
+#include "utils.h"
 
-// TODO: implement UID checks on every <cmd PID> command.
-
+/**
+ * @brief Print the column header for process status output.
+ */
 static void print_status_header()
 {
     printf("PID     PPID    NAME                 STATE           RSS (KiB)    THREADS\n");
 }
 
-// Prints select info from /proc/<PID>/stat
-// Filters by UID
-// Field sizes based on Linux Man Pages: 
-// https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+/**
+ * @brief Print selected fields from /proc/<PID>/stat.
+ *
+ * Field offsets and formats follow proc_pid_stat(5). The UID parameter is
+ * reserved for the caller's UID-based process filtering.
+ *
+ * @param user_id UID used to filter process data.
+ * @param pid Process ID to inspect.
+ * @return Zero on success, or -1 if the file cannot be read or parsed.
+ */
 static int print_proc_stat(uid_t user_id, long pid)
 {
     // Create file path to /proc/pid/status
@@ -136,10 +149,15 @@ ret:
 
 
 /**
-* Collects information about a process from /proc/PID/status
-* and prints it to the terminal. Only processes with a UID
-* matching user_id will be considered.
-*/
+ * @brief Print selected fields from /proc/<PID>/status.
+ *
+ * Processes whose UID does not match @p user_id are omitted.
+ *
+ * @param user_id UID whose process data may be displayed.
+ * @param pid Process ID to inspect.
+ * @return Zero on success, or -1 if the process is unreadable or not owned
+ *         by @p user_id.
+ */
 static int print_proc_status(uid_t user_id, long pid)
 {
     // Create file path to /proc/pid/status
@@ -226,6 +244,15 @@ static int print_proc_status(uid_t user_id, long pid)
 }
 
 
+/**
+ * @brief Print selected status fields for a process thread.
+ *
+ * @param user_id UID whose thread data may be displayed.
+ * @param pid Process ID that owns the thread.
+ * @param tid Thread ID to inspect.
+ * @return Zero on success, or -1 if the thread is unreadable or not owned
+ *         by @p user_id.
+ */
 static int print_thread_status(uid_t user_id, long pid, long tid)
 {  
     // Create file path to /proc/pid/task/tid/status
@@ -268,7 +295,7 @@ static int print_thread_status(uid_t user_id, long pid, long tid)
             }
             else if (strncmp(field, "Pid", 4) == 0)
             {
-                strncpy(tid_str, value, sizeof(pid));
+                strncpy(tid_str, value, sizeof(tid_str));
             }
             else if (strncmp(field, "State", 6) == 0)
             {
@@ -295,6 +322,12 @@ static int print_thread_status(uid_t user_id, long pid, long tid)
 }
 
 
+/**
+ * @brief Print the command-line arguments from /proc/<PID>/cmdline.
+ *
+ * @param pid Process ID to inspect.
+ * @return Zero on success, or -1 if /proc/<PID>/cmdline cannot be read.
+ */
 static int print_proc_cmdline(long pid)
 {
     // Create file path to /proc/pid/cmdline
@@ -335,6 +368,12 @@ static int print_proc_cmdline(long pid)
 }
 
 
+/**
+ * @brief Print the memory mappings from /proc/<PID>/maps.
+ *
+ * @param pid Process ID to inspect.
+ * @return Zero on success, or -1 if /proc/<PID>/maps cannot be read.
+ */
 static int print_proc_maps(long pid)
 {
     // Create file path to /proc/pid/maps
@@ -367,35 +406,14 @@ static int print_proc_maps(long pid)
 }
 
 
-// Provided Helper Function:
-// Check if a string is only digits
-static int digits_only(const char *s)
-{
-    if (*s == '\0') return 0;
-    for (; *s != '\0'; ++s)
-        if (!isdigit((unsigned char)*s)) return 0;
-    return 1;
-}
-
-// Compares two integers. Returns:
-// Negative int for *n1 < *n2
-// Zero for *n1 = *n2
-// Positive int for *n1 > *n2
-// Used by qsort
-static int comp_ints(const void *n1, const void *n2)
-{
-    long x = *((long*)n1);
-    long y = *((long*)n2);
-
-    if (x > y) return 1;
-    if (x < y) return -1;
-    return 0;
-}
-
-// Modified Helper Function:
-// Get a directory entry in /proc and if its name is completely
-// numeric, then it's a PID. For PIDs with UID = user_id, 
-// print PID information.
+/**
+ * @brief Print status information for every process owned by a UID.
+ *
+ * Numeric directory entries in /proc are sorted by PID before they are
+ * displayed.
+ *
+ * @param user_id UID whose process information should be displayed.
+ */
 static void print_user_pid_statuses(uid_t user_id)
 {
     // Open /proc directory
@@ -459,6 +477,12 @@ static void print_user_pid_statuses(uid_t user_id)
 }
 
 
+/**
+ * @brief Print the tasks belonging to a process.
+ *
+ * @param user_id UID whose thread information may be displayed.
+ * @param pid Process ID whose tasks should be inspected.
+ */
 static void print_proc_tasks(uid_t user_id, long pid)
 {
     char pid_path[64];
@@ -494,7 +518,13 @@ static void print_proc_tasks(uid_t user_id, long pid)
 
 }
 
-// Chcecks if given PID is present in /proc
+
+/**
+ * @brief Check whether a PID is present in /proc.
+ *
+ * @param pid Process ID to search for.
+ * @return true if @p pid has a directory under /proc, otherwise false.
+ */
 bool pid_in_proc(long pid)
 {
     bool retval = false;
@@ -534,7 +564,9 @@ bool pid_in_proc(long pid)
 }
 
 
-// FOR LIVE UPDATES
+/**
+ * @brief Print live process-monitor information for the current user.
+ */
 void print_user_procs(void)
 {
     uid_t user_id = getuid();
@@ -557,9 +589,12 @@ void print_user_procs(void)
 }
 
 
-// FOR command: status <PID>
-// Filters by UID
-// Display select contents of /proc/PID/status
+/**
+ * @brief Display selected status information for one PID.
+ *
+ * @param user_id UID allowed to view the process.
+ * @param pid Process ID to inspect.
+ */
 void print_pid_status(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))
@@ -576,9 +611,12 @@ void print_pid_status(uid_t user_id, long pid)
 }
 
 
-// FOR command: stat <PID>
-// Filters by UID
-// Display select contents of /proc/PID/stat
+/**
+ * @brief Display selected stat information for one PID.
+ *
+ * @param user_id UID allowed to view the process.
+ * @param pid Process ID to inspect.
+ */
 void print_pid_stat(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))
@@ -595,7 +633,11 @@ void print_pid_stat(uid_t user_id, long pid)
 }
 
 
-// FOR command: cmdline <PID>
+/**
+ * @brief Display command-line information for one PID.
+ *
+ * @param pid Process ID to inspect.
+ */
 void print_pid_cmdline(long pid)
 {
     if (pid_in_proc(pid))
@@ -609,7 +651,11 @@ void print_pid_cmdline(long pid)
 }
 
 
-// FOR command: maps <PID>
+/**
+ * @brief Display memory mappings for one PID.
+ *
+ * @param pid Process ID to inspect.
+ */
 void print_pid_maps(long pid)
 {
     if (pid_in_proc(pid))
@@ -623,7 +669,12 @@ void print_pid_maps(long pid)
 }
 
 
-// FOR command: tasks <PID>
+/**
+ * @brief Display task and thread information for one PID.
+ *
+ * @param user_id UID allowed to view the process.
+ * @param pid Process ID whose tasks should be inspected.
+ */
 void print_pid_tasks(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))
