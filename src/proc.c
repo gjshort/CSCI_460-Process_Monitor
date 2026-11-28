@@ -686,3 +686,28 @@ void print_pid_tasks(uid_t user_id, long pid)
         printf("PID %ld not in /proc\n", pid);
     }
 }
+
+
+void print_cpu_info()
+{
+    // Open cpuinfo file
+    FILE *cpu_file = fopen("/proc/cpuinfo", "r");
+    if (cpu_file == NULL)
+    {
+        perror("Could not open /proc/cpuinfo");
+        return;
+    }
+
+
+    // Read and output /proc/cpuinfo 4KB at a time
+    char buffer[4096];
+    int chars_read = 0;
+    
+    while ((chars_read = fread(buffer, sizeof(char), sizeof(buffer), cpu_file)) > 0)
+    {
+        fwrite(buffer, 1, chars_read, stdout);
+    }
+
+    fclose(cpu_file);
+
+}

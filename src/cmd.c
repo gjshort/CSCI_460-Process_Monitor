@@ -63,7 +63,7 @@ int cmd_mode()
                 else if (strncmp(cmd, cpu, INPUT_BUF_SIZE) == 0)
                 {
                     // Display cpuinfo
-                    in_menu = 1;
+                    print_cpu_info();
                 }
                 else if (strncmp(cmd, mem, INPUT_BUF_SIZE) == 0)
                 {
