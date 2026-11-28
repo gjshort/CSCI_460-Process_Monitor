@@ -9,6 +9,8 @@
 #include <stdbool.h>
 #include "proc.h"
 
+// TODO: implement UID checks on every <cmd PID> command.
+
 static void print_status_header()
 {
     printf("PID     PPID    NAME                 STATE           RSS (KiB)    THREADS\n");
@@ -186,7 +188,7 @@ static int print_proc_status(uid_t user_id, long pid)
             }
             else if (strncmp(field, "Pid", 4) == 0)
             {
-                strncpy(pid_str, value, sizeof(pid));
+                strncpy(pid_str, value, sizeof(pid_str));
             }
             else if (strncmp(field, "PPid", 5) == 0)
             {
@@ -208,7 +210,10 @@ static int print_proc_status(uid_t user_id, long pid)
             else if (strncmp(field, "Uid", 4) == 0)
             {
                 if (strtol(value, NULL, 10) != user_id)
-                    return 0;
+                {
+                    fclose(proc_file);
+                    return -1;
+                }
             }
         }
     }
@@ -218,6 +223,75 @@ static int print_proc_status(uid_t user_id, long pid)
     fclose(proc_file);
 
     return 0;
+}
+
+
+static int print_thread_status(uid_t user_id, long pid, long tid)
+{  
+    // Create file path to /proc/pid/task/tid/status
+    char path[128];
+    int n = snprintf(path, sizeof(path), "/proc/%ld/task/%ld/status", pid, tid);
+    if (n < 0 || (size_t)n >= sizeof(path))
+    {
+        perror("Invalid /proc/<pid>/task/<tid>/status path");
+        return -1;
+    }
+    
+    // Open proc's status file
+    FILE *proc_file = fopen(path, "r");
+    if (proc_file == NULL)
+    {
+        perror("Could not open /proc/<pid>/task/<tid>/status for some thread");
+        return -1;
+    }
+
+    // Parse /proc/PID/task/tid/status fields
+    char buffer[4096];
+    char field[36];
+    char value[36];
+
+    char name[24];
+    strncpy(name, "N/A", 4);
+    char tid_str[24];
+    strncpy(tid_str, "N/A", 4);
+    char state[24];
+    strncpy(state, "N/A", 4);
+
+    while (fgets(buffer, sizeof(buffer), proc_file) != NULL)
+    {
+        int scan_ret = sscanf(buffer, "%35[^:]: %35[^, \n]", field, value);
+        if (scan_ret == 2)
+        {
+            if (strncmp(field, "Name", 5) == 0)
+            {
+                strncpy(name, value, sizeof(name));
+            }
+            else if (strncmp(field, "Pid", 4) == 0)
+            {
+                strncpy(tid_str, value, sizeof(pid));
+            }
+            else if (strncmp(field, "State", 6) == 0)
+            {
+                strncpy(state, value, sizeof(state));
+            }
+            // Check if this is even a user's process
+            else if (strncmp(field, "Uid", 4) == 0)
+            {
+                if (strtol(value, NULL, 10) != user_id)
+                {
+                    fclose(proc_file);
+                    return -1;
+                }
+            }
+        }
+    }
+
+    printf("%-7s %-20s %-15s\n", tid_str, name, state);
+
+    fclose(proc_file);
+
+    return 0;
+
 }
 
 
@@ -385,6 +459,41 @@ static void print_user_pid_statuses(uid_t user_id)
 }
 
 
+static void print_proc_tasks(uid_t user_id, long pid)
+{
+    char pid_path[64];
+    snprintf(pid_path, 64, "/proc/%ld/task", pid);
+
+    // Open /proc/PID/task directory
+    DIR *dir = opendir(pid_path);
+    if (dir == NULL) {
+        perror("opendir /proc");
+        exit(EXIT_FAILURE);
+    }
+
+    printf("TID     NAME                 STATE\n");
+
+    for (;;)
+    {
+        errno = 0;  /* Reset immediately before each readdir call. */
+        struct dirent *entry = readdir(dir);
+        if (entry == NULL) 
+        {
+            if (errno != 0) perror("readdir /proc");
+            break;
+        }
+
+        // If dentry is numerical, it's a thread ID
+        if (digits_only(entry->d_name))
+        {
+            print_thread_status(user_id, pid, strtol(entry->d_name, NULL, 10));
+        }
+
+    }
+    if (closedir(dir) == -1) perror("closedir");
+
+}
+
 // Chcecks if given PID is present in /proc
 bool pid_in_proc(long pid)
 {
@@ -506,6 +615,20 @@ void print_pid_maps(long pid)
     if (pid_in_proc(pid))
     {
         print_proc_maps(pid);
+    }
+    else
+    {
+        printf("PID %ld not in /proc\n", pid);
+    }
+}
+
+
+// FOR command: tasks <PID>
+void print_pid_tasks(uid_t user_id, long pid)
+{
+    if (pid_in_proc(pid))
+    {
+        print_proc_tasks(user_id, pid);
     }
     else
     {

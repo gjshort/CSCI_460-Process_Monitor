@@ -10,8 +10,8 @@ static const char *status = "status";
 static const char *stat = "stat";
 static const char *cmdline = "cmdline";
 static const char *maps = "maps";
-static const char *fd = "fd PID";
-static const char *tasks = "tasks PID";
+static const char *fd = "fd";
+static const char *tasks = "tasks";
 static const char *cpu = "cpuinfo";
 static const char *mem = "meminfo";
 static const char *uptime = "uptime";
@@ -118,7 +118,7 @@ int cmd_mode()
                 else if (strncmp(cmd, tasks, INPUT_BUF_SIZE) == 0)
                 {
                     // Display tasks info
-                    printf("%d\n", arg);
+                    print_pid_tasks(getuid(), arg);
                 }
                 else
                 {
