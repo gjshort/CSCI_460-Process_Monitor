@@ -68,12 +68,12 @@ int cmd_mode()
                 else if (strncmp(cmd, mem, INPUT_BUF_SIZE) == 0)
                 {
                     // Display meminfo
-                    in_menu = 1;
+                    print_mem_info();
                 }
                 else if (strncmp(cmd, uptime, INPUT_BUF_SIZE) == 0)
                 {
                     // Display uptime info
-                    in_menu = 1;
+                    print_uptime_info();
                 }
                 else if (strncmp(cmd, quit, INPUT_BUF_SIZE) == 0)
                 {

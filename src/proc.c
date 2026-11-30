@@ -688,6 +688,11 @@ void print_pid_tasks(uid_t user_id, long pid)
 }
 
 
+/**
+ * @brief Print CPU information from /proc/cpuinfo.
+ *
+ * Reads and writes the contents of /proc/cpuinfo to standard output.
+ */
 void print_cpu_info()
 {
     // Open cpuinfo file
@@ -710,4 +715,66 @@ void print_cpu_info()
 
     fclose(cpu_file);
 
+}
+
+
+/**
+ * @brief Print memory information from /proc/meminfo.
+ */
+void print_mem_info()
+{
+    // Open meminfo file
+    FILE *mem_file = fopen("/proc/meminfo", "r");
+    if (mem_file == NULL)
+    {
+        perror("Could not open /proc/meminfo");
+        return;
+    }
+
+
+    // Read and output /proc/meminfo 4KB at a time
+    char buffer[4096];
+    int chars_read = 0;
+    
+    while ((chars_read = fread(buffer, sizeof(char), sizeof(buffer), mem_file)) > 0)
+    {
+        fwrite(buffer, 1, chars_read, stdout);
+    }
+
+    fclose(mem_file);
+}
+
+
+/**
+ * @brief Print system uptime and CPU idle time from /proc/uptime.
+ */
+void print_uptime_info()
+{
+    // Open uptime file
+    FILE *uptime_file = fopen("/proc/uptime", "r");
+    if (uptime_file == NULL)
+    {
+        perror("Could not open /proc/uptime");
+        return;
+    }
+
+    float uptime = 0;
+    float idle = 0;
+    char buffer[64];
+    int chars_read = 0;
+
+    // Read in file and parse the two floats
+    if ((chars_read = fread(buffer, sizeof(char), sizeof(buffer), uptime_file)) > 0)
+    {
+        if (sscanf(buffer, " %f %f ", &uptime, &idle) == 2)
+        {
+            printf("CPU Uptime: %.2f  |  Acc. CPU Idle Time: %.2f\n", uptime, idle);
+        }
+        else
+        {
+            perror("Could not parse /proc/uptime");
+        }
+    }
+
+    fclose(uptime_file);
 }
