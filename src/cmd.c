@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include "cmd.h"
 #include "proc.h"
+#include "utils.h"
 
 static const char *help = "help";
 static const char *list = "list";
@@ -54,7 +55,7 @@ int cmd_mode()
                 if (strncmp(cmd, help, INPUT_BUF_SIZE) == 0)
                 {
                     // help_func
-                    in_menu = 1;
+                    print_help();
                 }
                 else if (strncmp(cmd, list, INPUT_BUF_SIZE) == 0) // Exit CMD Mode
                 {

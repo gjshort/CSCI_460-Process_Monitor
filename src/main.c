@@ -57,6 +57,8 @@ int main(int argc, char *argv[])
             if (ready == 0) // 2 sec. timeout
             {
                 printf("\033[2J\033[H"); /* Clear screen; move cursor to upper left. */
+                printf("\n");
+                print_header();
                 print_user_procs();
                 fflush(stdout);
             }

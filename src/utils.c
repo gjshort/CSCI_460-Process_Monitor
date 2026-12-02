@@ -55,3 +55,48 @@ int comp_ints(const void *n1, const void *n2)
     if (x < y) return -1;
     return 0;
 }
+
+
+void print_help()
+{
+    printf("                  HELP PAGE\n");
+    printf("Press 'Enter' in live mode to pause and open command mode.\n");
+    printf("The list resumes automatically after entering 'list'.\n\n");
+    printf("help          Show this help page.\n");
+    printf("list          Return to the automatically refreshing process list.\n");
+    printf("status <PID>  Show process status information.\n");
+    printf("stat <PID>    Show key process statistics.\n");
+    printf("cmdline <PID> Show the process command-line arguments.\n");
+    printf("maps <PID>    Show the process memory mappings.\n");
+    printf("fd <PID>      Show open file descriptors and their targets.\n");
+    printf("tasks <PID>   Show the process threads and their states.\n");
+    printf("cpuinfo       Show CPU information.\n");
+    printf("meminfo       Show memory information.\n");
+    printf("              MemAvailable is memory available for new work without swapping;\n");
+    printf("              MemFree is unused RAM.\n");
+    printf("uptime        Show system uptime and CPU idle time.\n");
+    printf("quit          Exit procmon.\n");
+}
+
+
+void print_header()
+{
+    FILE *art = fopen("procmon_ascii.txt", "r");
+    if (art == NULL)
+    {
+        printf("Could not open ascii art\n");
+        return;
+    }
+
+    char buffer[512];
+    int chars_read = 0;
+
+    while((chars_read = fread(buffer, sizeof(char), sizeof(buffer), art)) != 0)
+    {
+        fwrite(buffer, sizeof(char), chars_read, stdout);
+    }
+
+
+    printf("\n");
+    fclose(art);
+}
