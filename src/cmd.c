@@ -113,7 +113,7 @@ int cmd_mode()
                 else if (strncmp(cmd, fd, INPUT_BUF_SIZE) == 0)
                 {
                     // Display fd info
-                    printf("%d\n", arg);
+                    print_pid_fd(getuid(), arg);
                 }
                 else if (strncmp(cmd, tasks, INPUT_BUF_SIZE) == 0)
                 {

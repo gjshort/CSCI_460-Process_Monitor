@@ -406,6 +406,81 @@ static int print_proc_maps(long pid)
 }
 
 
+static int print_proc_fd(long pid)
+{
+    // Create path to /proc/pid/fd 
+    char path[128];
+    int n = snprintf(path, sizeof(path), "/proc/%ld/fd", pid);
+    if (n < 0 || (size_t)n >= sizeof(path))
+    {
+        perror("Invalid /proc/<pid>/fd path");
+        return -1;
+    }
+
+    // Open /proc/pid/fd directory
+    DIR *dir = opendir(path);
+    if (dir == NULL) {
+        perror("opendir /proc/PID/fd");
+        exit(EXIT_FAILURE);
+    }
+
+    for (;;) {
+        errno = 0;  /* Reset immediately before each readdir call. */
+        struct dirent *entry = readdir(dir);
+        if (entry == NULL) 
+        {
+            if (errno != 0) perror("readdir /proc");
+            break;
+        }
+        // If dir is a numerical fd
+        if (digits_only(entry->d_name))
+        {   
+            // Extract fd number from dentry name
+            long fd_num = strtol(entry->d_name, NULL, 10);
+            printf("FD Num: %ld\n", fd_num);
+
+            // Specify fd symlink
+            char link_path[128];
+            int n = snprintf(link_path, sizeof(link_path), "/proc/%ld/fd/%ld", pid, fd_num);
+            if (n < 0 || (size_t)n >= sizeof(link_path))
+            {
+                perror("Invalid /proc/<pid>/fd path");
+                break;
+            }
+
+            // Read symlink path
+            char target[4096];
+            ssize_t chars = readlink(link_path, target, sizeof target - 1);
+
+            if (chars == -1) 
+            {
+                printf("Could not access fd symlink: %s\n", link_path);
+            } 
+            else 
+            {
+                // Print target name
+                target[chars] = '\0';
+                printf("FD Link: %s", target);
+
+                // Handle truncation
+                if (chars == sizeof(target) - 1)
+                {
+                    printf("...");
+                }
+
+                printf("\n");
+            }
+
+        }
+    }
+
+    if (closedir(dir) == -1) perror("closedir");
+
+    return 0;
+
+}
+
+
 /**
  * @brief Print status information for every process owned by a UID.
  *
@@ -661,6 +736,19 @@ void print_pid_maps(long pid)
     if (pid_in_proc(pid))
     {
         print_proc_maps(pid);
+    }
+    else
+    {
+        printf("PID %ld not in /proc\n", pid);
+    }
+}
+
+
+void print_pid_fd(uid_t user_id, long pid)
+{
+    if (pid_in_proc(pid))
+    {
+        print_proc_fd(pid);
     }
     else
     {
