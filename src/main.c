@@ -22,6 +22,11 @@ static int prog_running = 1;
 #define LIVE_MODE 1
 #define CMD_MODE 2
 
+/**
+ * @brief Stop the main loop when SIGINT is received.
+ *
+ * @param signal_num Signal number delivered to the handler.
+ */
 static void signal_handler(int signal_num)
 {
     if (signal_num == SIGINT)
@@ -31,6 +36,13 @@ static void signal_handler(int signal_num)
 }
 
 
+/**
+ * @brief Run the interactive process monitor.
+ *
+ * @param argc Number of command-line arguments.
+ * @param argv Command-line argument values.
+ * @return Zero on normal exit, or nonzero if terminal setup is unavailable.
+ */
 int main(int argc, char *argv[])
 {
     // Check terminal I/O

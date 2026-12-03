@@ -22,6 +22,11 @@ static const char *quit = "quit";
 
 #define INPUT_BUF_SIZE 24
 
+/**
+ * @brief Read and dispatch commands until returning to live mode or exiting.
+ *
+ * @return Zero when `list` resumes live mode, or -1 when the monitor should exit.
+ */
 int cmd_mode()
 {
     int retval = 0;

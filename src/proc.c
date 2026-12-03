@@ -24,6 +24,13 @@ static void print_status_header()
 }
 
 
+/**
+ * @brief Check whether a PID's real UID matches the requested UID.
+ *
+ * @param user_id UID to compare with the process's real UID.
+ * @param pid Process ID to inspect.
+ * @return true if the UID matches, or false if it does not or cannot be read.
+ */
 static bool user_owns_pid(uid_t user_id, long pid)
 {
     // Create file path to /proc/pid/status
@@ -176,13 +183,13 @@ static int print_proc_stat(uid_t user_id, long pid)
     int scan_match = sscanf(buffer + close_paren_idx + 1, " %c %d %*s %*s %*s %*s %*s %*s %*s %*s %*s %lu %lu %*s %*s %ld %ld %ld %*s %llu %*s", 
                             &state, &ppid, &utime, &stime, &priority, &nice, &num_threads, &starttime);
     
+    // Print All Values
     if (scan_match == num_fields - 2)
     {
         long ticks_per_sec = sysconf(_SC_CLK_TCK);
-        unsigned long cpu_time = (utime + stime) / ticks_per_sec;
-        printf("%lu %lu\n", utime, stime);
+        double cpu_time = (utime + stime) / (double)ticks_per_sec;
 
-        printf("State: %c\nPPID: %d\nCPU Time: %lu\n", state, ppid, cpu_time);
+        printf("State: %c\nPPID: %d\nCPU Time: %lf\n", state, ppid, cpu_time);
         printf("Priority: %ld\nNice: %ld\nNum Threads: %ld\nStart Time: %llu\n", priority, nice, num_threads, starttime);
     }
     else 
@@ -478,6 +485,13 @@ static int print_proc_maps(uid_t user_id, long pid)
 }
 
 
+/**
+ * @brief Print a process's open file descriptor numbers and targets.
+ *
+ * @param user_id UID that must own the process.
+ * @param pid Process ID whose descriptors should be listed.
+ * @return Zero on completion, or -1 if the process cannot be inspected.
+ */
 static int print_proc_fd(uid_t user_id, long pid)
 {
     if (user_owns_pid(user_id, pid) == false)
@@ -577,9 +591,18 @@ static void print_user_pid_statuses(uid_t user_id)
     }
 
     // List of PIDs to be sorted and printed
+    int capacity = 128;
     long *pid_arr = NULL;
     long *tmp_ptr = NULL;
     int num_procs = 0;
+
+    // Initial PID array allocation
+    pid_arr = malloc(capacity * sizeof(long));
+    if (pid_arr == NULL)
+    {
+        perror("Could not allocate PID array");
+        return;
+    }
 
     // Look only for numerical directory entries in /proc
     for (;;) {
@@ -593,25 +616,31 @@ static void print_user_pid_statuses(uid_t user_id)
         // If dir is a PID
         if (digits_only(entry->d_name))
         {
-            // Expand PID list
             num_procs++;
-            tmp_ptr = realloc(pid_arr, num_procs * sizeof(long));
-            if (tmp_ptr == NULL)
+            
+            // Expand PID list if needed
+            if (num_procs >= capacity)
             {
-                perror("Could not allocate PID array");
-                if (pid_arr != NULL)
+                capacity *= 2;
+                tmp_ptr = realloc(pid_arr, capacity * sizeof(long));
+                if (tmp_ptr == NULL)
                 {
-                    free(pid_arr);
+                    perror("Could not allocate PID array");
+                    if (pid_arr != NULL)
+                    {
+                        free(pid_arr);
+                    }
+                    return;
                 }
-                return;
+                else
+                {
+                    pid_arr = tmp_ptr;
+                }
             }
-            else
-            {
-                // Add to PID list
-                pid_arr = tmp_ptr;
-                long pid = strtol(entry->d_name, NULL, 10);
-                pid_arr[num_procs -1] = pid;
-            }
+            
+            // Add to PID list
+            long pid = strtol(entry->d_name, NULL, 10);
+            pid_arr[num_procs -1] = pid;
 
         }
     }
@@ -620,10 +649,12 @@ static void print_user_pid_statuses(uid_t user_id)
     // Sorting the PID array w/ num_procs entries of longs
     qsort(pid_arr, num_procs, sizeof(long), comp_ints);
 
+    
     // Print PID info from sorted list
     int error = 0;
     int printed_procs = 0;
     int print_return = 0;
+
     for (int i = 0; i < num_procs; i++)
     {
         print_return = print_proc_status(user_id, pid_arr[i]);
@@ -641,6 +672,7 @@ static void print_user_pid_statuses(uid_t user_id)
             }
         }
     }
+
 
 exit:
     if (error == 1)
@@ -712,7 +744,7 @@ bool pid_in_proc(long pid)
     if (dir == NULL) 
     {
         perror("opendir /proc");
-        return -1;
+        return false;
     }
 
     for (;;)
@@ -847,6 +879,12 @@ void print_pid_maps(uid_t user_id, long pid)
 }
 
 
+/**
+ * @brief Display the open file descriptors for a process.
+ *
+ * @param user_id UID allowed to inspect the process.
+ * @param pid Process ID to inspect.
+ */
 void print_pid_fd(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))

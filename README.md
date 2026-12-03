@@ -28,3 +28,50 @@ Read all information directly using C/POSIX interfaces. Do not invoke `ps`, `top
 Run as an ordinary user; do not require `sudo`. This is a read-only monitor: do not modify `/proc` entries or implement process termination.
 
 For this assignment, a process belongs to the current user when the **real UID** in its `status` file equals the monitor's `getuid()` result. Apply this rule to both the process list and commands targeting a PID. Use the first number on the `Uid:` line, not the username, directory name, or effective UID. This is an explicit assignment convention; real and effective UIDs can differ.
+
+## Build
+
+Using the provided Makefile:
+
+```bash
+cd <this_folder>/src
+make
+```
+
+## Run
+
+```bash
+cd <this_folder>/src
+./procmon
+```
+
+## Usage
+
+- The live process table refreshes every 2 seconds.
+- Press **Enter** to enter command mode.
+- Type `help` to display available commands.
+- Type `list` to return to the live process view.
+- Type `quit` to exit the program.
+
+## Commands
+
+```text
+help
+list
+status PID
+stat PID
+cmdline PID
+maps PID
+fd PID
+tasks PID
+cpuinfo
+meminfo
+uptime
+quit
+```
+
+## Notes
+
+- Process information is read directly from the Linux `/proc` filesystem.
+- Only processes owned by the current user are displayed and accessible through PID commands.
+- The program requires an interactive terminal.

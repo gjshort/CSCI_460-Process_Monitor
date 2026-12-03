@@ -4,6 +4,12 @@
 #include "utils.h"
 
 
+/**
+ * @brief Return the relevant stdin poll event, if any.
+ *
+ * @param poll_stdin Poll descriptor containing the returned event flags.
+ * @return POLLIN when input is ready, or -1 for an error or unsupported event.
+ */
 int check_revents(struct pollfd *poll_stdin)
 {
     if (poll_stdin->revents & POLLIN) // Data to be read from terminal
@@ -30,8 +36,12 @@ int check_revents(struct pollfd *poll_stdin)
 }
 
 
-// Provided Helper Function:
-// Check if a string is only digits
+/**
+ * @brief Check whether a string contains only decimal digits.
+ *
+ * @param s String to examine.
+ * @return 1 if the nonempty string contains only digits, or 0 otherwise.
+ */
 int digits_only(const char *s)
 {
     if (*s == '\0') return 0;
@@ -41,11 +51,14 @@ int digits_only(const char *s)
 }
 
 
-// Compares two integers. Returns:
-// Negative int for *n1 < *n2
-// Zero for *n1 = *n2
-// Positive int for *n1 > *n2
-// Used by qsort
+/**
+ * @brief Compare two long integers for sorting.
+ *
+ * @param n1 Pointer to the first long integer.
+ * @param n2 Pointer to the second long integer.
+ * @return A negative value if the first is smaller, zero if equal, or a
+ *         positive value if the first is larger.
+ */
 int comp_ints(const void *n1, const void *n2)
 {
     long x = *((long*)n1);
@@ -57,6 +70,9 @@ int comp_ints(const void *n1, const void *n2)
 }
 
 
+/**
+ * @brief Print command usage and interaction guidance.
+ */
 void print_help()
 {
     printf("                       HELP PAGE\n");
@@ -81,6 +97,9 @@ void print_help()
 }
 
 
+/**
+ * @brief Print the procmon ASCII-art header.
+ */
 void print_header()
 {
     FILE *art = fopen("procmon_ascii.txt", "r");
@@ -104,6 +123,11 @@ void print_header()
 }
 
 
+/**
+ * @brief Print a duration in days, hours, minutes, and seconds.
+ *
+ * @param seconds Duration in whole seconds.
+ */
 void print_formatted_seconds(long seconds)
 {
     long days = seconds / 86400;
