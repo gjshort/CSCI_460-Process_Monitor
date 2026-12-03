@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <poll.h>
+#include <errno.h>
 #include "proc.h"
 #include "utils.h"
 #include "cmd.h"
@@ -80,7 +81,7 @@ int main(int argc, char *argv[])
                     printf("ERROR: poll()\n");
                 }
             }
-            else if (ready == 1) // Signal Handler interrupted
+            else if (ready == -1) // Error
             {
                 if (errno != EINTR) // Quit for any other errors
                 {

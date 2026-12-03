@@ -23,6 +23,56 @@ static void print_status_header()
     printf("PID     PPID    NAME                 STATE           RSS (KiB)    THREADS\n");
 }
 
+
+static bool user_owns_pid(uid_t user_id, long pid)
+{
+    // Create file path to /proc/pid/status
+    char path[128];
+    int n = snprintf(path, sizeof(path), "/proc/%ld/status", pid);
+    if (n < 0 || (size_t)n >= sizeof(path))
+    {
+        return -1;
+    }
+    
+    // Open proc's status file
+    FILE *proc_file = fopen(path, "r");
+    if (proc_file == NULL)
+    {
+        return -1;
+    }
+
+    // Parse /proc/PID/status fields
+    char buffer[4096];
+    char field[36];
+    char value[36];
+
+    // Check if this is a user's process
+    while (fgets(buffer, sizeof(buffer), proc_file) != NULL)
+    {
+        int scan_ret = sscanf(buffer, "%35[^:]: %35[^, \n]", field, value);
+        if (scan_ret == 2)
+        {
+            if (strncmp(field, "Uid", 4) == 0)
+            {
+                if (strtol(value, NULL, 10) != user_id)
+                {
+                    fclose(proc_file);
+                    return false;
+                }
+                else
+                {
+                    fclose(proc_file);
+                    return true;
+                }
+            }
+        }
+    }
+    
+    fclose(proc_file);
+    return false;
+}
+
+
 /**
  * @brief Print selected fields from /proc/<PID>/stat.
  *
@@ -35,6 +85,12 @@ static void print_status_header()
  */
 static int print_proc_stat(uid_t user_id, long pid)
 {
+    if (user_owns_pid(user_id, pid) == false)
+    {
+        printf("You don't own PID %ld\n", pid);
+        return -1;
+    }
+
     // Create file path to /proc/pid/status
     char path[128];
     int n = snprintf(path, sizeof(path), "/proc/%ld/stat", pid);
@@ -138,6 +194,7 @@ static int print_proc_stat(uid_t user_id, long pid)
     goto ret;
 
 error:
+    fclose(proc_file);
     printf("Error parsing /proc/%ld/stat\n", pid);
     return -1;
 
@@ -330,8 +387,14 @@ static int print_thread_status(uid_t user_id, long pid, long tid)
  * @param pid Process ID to inspect.
  * @return Zero on success, or -1 if /proc/<PID>/cmdline cannot be read.
  */
-static int print_proc_cmdline(long pid)
+static int print_proc_cmdline(uid_t user_id, long pid)
 {
+    if (user_owns_pid(user_id, pid) == false)
+    {
+        printf("You don't own PID %ld\n", pid);
+        return -1;
+    }
+
     // Create file path to /proc/pid/cmdline
     char path[128];
     int n = snprintf(path, sizeof(path), "/proc/%ld/cmdline", pid);
@@ -376,8 +439,14 @@ static int print_proc_cmdline(long pid)
  * @param pid Process ID to inspect.
  * @return Zero on success, or -1 if /proc/<PID>/maps cannot be read.
  */
-static int print_proc_maps(long pid)
+static int print_proc_maps(uid_t user_id, long pid)
 {
+    if (user_owns_pid(user_id, pid) == false)
+    {
+        printf("You don't own PID %ld\n", pid);
+        return -1;
+    }
+
     // Create file path to /proc/pid/maps
     char path[128];
     int n = snprintf(path, sizeof(path), "/proc/%ld/maps", pid);
@@ -395,6 +464,7 @@ static int print_proc_maps(long pid)
         return -1;
     }
 
+    printf("address                   perms offset  dev   inode                       pathname\n");
     char buffer[4096];
 
     while (fgets(buffer, sizeof(buffer), proc_file) != NULL)
@@ -408,8 +478,14 @@ static int print_proc_maps(long pid)
 }
 
 
-static int print_proc_fd(long pid)
+static int print_proc_fd(uid_t user_id, long pid)
 {
+    if (user_owns_pid(user_id, pid) == false)
+    {
+        printf("You don't own PID %ld\n", pid);
+        return -1;
+    }
+
     // Create path to /proc/pid/fd 
     char path[128];
     int n = snprintf(path, sizeof(path), "/proc/%ld/fd", pid);
@@ -423,7 +499,7 @@ static int print_proc_fd(long pid)
     DIR *dir = opendir(path);
     if (dir == NULL) {
         perror("opendir /proc/PID/fd");
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     for (;;) {
@@ -497,7 +573,7 @@ static void print_user_pid_statuses(uid_t user_id)
     DIR *dir = opendir("/proc");
     if (dir == NULL) {
         perror("opendir /proc");
-        exit(EXIT_FAILURE);
+        return;
     }
 
     // List of PIDs to be sorted and printed
@@ -594,7 +670,7 @@ static void print_proc_tasks(uid_t user_id, long pid)
     DIR *dir = opendir(pid_path);
     if (dir == NULL) {
         perror("opendir /proc");
-        exit(EXIT_FAILURE);
+        return;
     }
 
     printf("TID     NAME                 STATE\n");
@@ -636,7 +712,7 @@ bool pid_in_proc(long pid)
     if (dir == NULL) 
     {
         perror("opendir /proc");
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     for (;;)
@@ -740,11 +816,11 @@ void print_pid_stat(uid_t user_id, long pid)
  *
  * @param pid Process ID to inspect.
  */
-void print_pid_cmdline(long pid)
+void print_pid_cmdline(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))
     {
-        print_proc_cmdline(pid);
+        print_proc_cmdline(user_id, pid);
     }
     else
     {
@@ -758,11 +834,11 @@ void print_pid_cmdline(long pid)
  *
  * @param pid Process ID to inspect.
  */
-void print_pid_maps(long pid)
+void print_pid_maps(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))
     {
-        print_proc_maps(pid);
+        print_proc_maps(user_id, pid);
     }
     else
     {
@@ -775,7 +851,7 @@ void print_pid_fd(uid_t user_id, long pid)
 {
     if (pid_in_proc(pid))
     {
-        print_proc_fd(pid);
+        print_proc_fd(user_id, pid);
     }
     else
     {
@@ -873,17 +949,26 @@ void print_uptime_info()
         return;
     }
 
-    float uptime = 0;
-    float idle = 0;
+    long uptime = 0; // seconds
+    long idle = 0;   // seconds
+
     char buffer[64];
+    char up_buf[32];
+    char idle_buf[32];
     int chars_read = 0;
 
     // Read in file and parse the two floats
     if ((chars_read = fread(buffer, sizeof(char), sizeof(buffer), uptime_file)) > 0)
     {
-        if (sscanf(buffer, " %f %f ", &uptime, &idle) == 2)
+        if (sscanf(buffer, " %31s %31s ", up_buf, idle_buf) == 2)
         {
-            printf("CPU Uptime: %.2f  |  Acc. CPU Idle Time: %.2f\n", uptime, idle);
+            uptime = strtol(up_buf, NULL, 10); // Truncates float
+            idle = strtol(idle_buf, NULL, 10);
+
+            printf("CPU Uptime: ");
+            print_formatted_seconds(uptime);
+            printf("Acc. CPU Idle Time: ");
+            print_formatted_seconds(idle);
         }
         else
         {

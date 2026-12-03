@@ -59,7 +59,7 @@ int comp_ints(const void *n1, const void *n2)
 
 void print_help()
 {
-    printf("                  HELP PAGE\n");
+    printf("                       HELP PAGE\n");
     printf("Press 'Enter' in live mode to pause and open command mode.\n");
     printf("The list resumes automatically after entering 'list'.\n\n");
     printf("help          Show this help page.\n");
@@ -68,6 +68,8 @@ void print_help()
     printf("stat <PID>    Show key process statistics.\n");
     printf("cmdline <PID> Show the process command-line arguments.\n");
     printf("maps <PID>    Show the process memory mappings.\n");
+    printf("              permissions: r=read, w=write, x=execute,\n");
+    printf("              p=private (copy-on-write), s=shared mapping.\n");
     printf("fd <PID>      Show open file descriptors and their targets.\n");
     printf("tasks <PID>   Show the process threads and their states.\n");
     printf("cpuinfo       Show CPU information.\n");
@@ -99,4 +101,20 @@ void print_header()
 
     printf("\n");
     fclose(art);
+}
+
+
+void print_formatted_seconds(long seconds)
+{
+    long days = seconds / 86400;
+    seconds %= 86400;
+
+    long hours = seconds / 3600;
+    seconds %= 3600;
+
+    long minutes = seconds / 60;
+    long disp_sec = seconds % 60;
+
+    printf("%ld days, %ld hours, %ld minutes, %ld seconds\n",
+           days, hours, minutes, disp_sec);
 }

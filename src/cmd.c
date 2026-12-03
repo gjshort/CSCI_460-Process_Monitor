@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <unistd.h>
+#include <errno.h>
 #include "cmd.h"
 #include "proc.h"
 #include "utils.h"
@@ -26,7 +28,8 @@ int cmd_mode()
     int in_menu = 1;
     char input_buf[INPUT_BUF_SIZE];
     char cmd[INPUT_BUF_SIZE];
-    int arg = -1;
+    char arg_str[INPUT_BUF_SIZE];
+    int arg = 0;
 
     ssize_t read_ret = 0;
 
@@ -61,7 +64,7 @@ int cmd_mode()
             }
 
             // Parse input buffer
-            int scan_match = sscanf(input_buf, "%s %d", cmd, &arg); // Arg's sign is checked later
+            int scan_match = sscanf(input_buf, " %23s %23s ", cmd, arg_str);
             printf("==========================================================================\n");
 
             // Only a string has been entered (or second item was not an int)
@@ -104,9 +107,17 @@ int cmd_mode()
             }
 
             // A string and an int have been entered (i.e. a command and a PID)
-            else if (scan_match == 2 && arg > 0)
+            else if (scan_match == 2)
             {
-                if (strncmp(cmd, status, INPUT_BUF_SIZE) == 0)
+                char *endptr;
+                errno = 0;
+                arg = strtol(arg_str, &endptr, 10);
+
+                if (errno == ERANGE || *endptr != '\0' || arg <= 0) // If PID is not numeric or positive
+                {
+                    printf("Invalid PID\n");
+                }
+                else if (strncmp(cmd, status, INPUT_BUF_SIZE) == 0)
                 {
                     // Display /proc/PID/status
                     print_pid_status(getuid(), arg);
@@ -119,12 +130,12 @@ int cmd_mode()
                 else if (strncmp(cmd, cmdline, INPUT_BUF_SIZE) == 0)
                 {
                     // Display cmdline info
-                    print_pid_cmdline(arg);
+                    print_pid_cmdline(getuid(), arg);
                 }
                 else if (strncmp(cmd, maps, INPUT_BUF_SIZE) == 0)
                 {
                     // Display maps info
-                    print_pid_maps(arg);
+                    print_pid_maps(getuid(), arg);
                 }
                 else if (strncmp(cmd, fd, INPUT_BUF_SIZE) == 0)
                 {
