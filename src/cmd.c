@@ -28,17 +28,32 @@ int cmd_mode()
     char cmd[INPUT_BUF_SIZE];
     int arg = -1;
 
-    fgets(input_buf, INPUT_BUF_SIZE, stdin); // Flush out the \n from menu entry
+    ssize_t read_ret = 0;
+
+    read_ret = read(STDIN_FILENO, input_buf, INPUT_BUF_SIZE); // Flush out the \n from menu entry
 
     while (in_menu)
     {
-        if (fgets(input_buf, INPUT_BUF_SIZE, stdin) == NULL)
+        printf("procmon> ");
+        fflush(stdout);
+
+        // Read terminal input
+        read_ret = read(STDIN_FILENO, input_buf, INPUT_BUF_SIZE - 1);
+        if (read_ret == -1)
         {
             printf("Error reading STDIN\n");
+            return -1;
         }
-        else
+        else if (read_ret == 0) // EOF
         {
-            // Strip possible trailing newline from fgets
+            return -1; 
+        }
+        else if (read_ret < INPUT_BUF_SIZE)
+        {
+
+            input_buf[read_ret] = '\0';
+
+            // Strip possible trailing newline from read
             int buf_str_len = strnlen(input_buf, sizeof(input_buf));
             if (buf_str_len > 0 && input_buf[buf_str_len - 1] == '\n')
             {
@@ -46,7 +61,7 @@ int cmd_mode()
             }
 
             // Parse input buffer
-            int scan_match = sscanf(input_buf, "%s %d", cmd, &arg);
+            int scan_match = sscanf(input_buf, "%s %d", cmd, &arg); // Arg's sign is checked later
             printf("==========================================================================\n");
 
             // Only a string has been entered (or second item was not an int)
@@ -82,14 +97,14 @@ int cmd_mode()
                     in_menu = 0;
                     retval = -1;
                 }
-                else
+                else 
                 {
                     printf("Invalid Command\n");
                 }
             }
 
-            // A string and an int have been entered
-            else if (scan_match == 2)
+            // A string and an int have been entered (i.e. a command and a PID)
+            else if (scan_match == 2 && arg > 0)
             {
                 if (strncmp(cmd, status, INPUT_BUF_SIZE) == 0)
                 {

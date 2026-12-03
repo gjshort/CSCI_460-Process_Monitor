@@ -32,6 +32,13 @@ static void signal_handler(int signal_num)
 
 int main(int argc, char *argv[])
 {
+    // Check terminal I/O
+    if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
+    {
+        printf("Input and output are not terminals!\n");
+        return 1;
+    }
+
     // Setup signal handler
     struct sigaction sig_act = { 0 };
     sig_act.sa_handler = &signal_handler;
@@ -68,10 +75,18 @@ int main(int argc, char *argv[])
                 {
                     prog_status = CMD_MODE;
                 }
+                else
+                {
+                    printf("ERROR: poll()\n");
+                }
             }
             else if (ready == 1) // Signal Handler interrupted
             {
-                // Nothing for now. Only Ctrl+C handled.
+                if (errno != EINTR) // Quit for any other errors
+                {
+                    perror("Error: Poll().");
+                    return 0;
+                }
             }
         }
 
@@ -90,9 +105,6 @@ int main(int argc, char *argv[])
 
     }
 
-exit:
-    // TODO: CLEANUP 
-    // Exit
     return 0;
 
 }

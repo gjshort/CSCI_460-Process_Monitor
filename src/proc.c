@@ -155,7 +155,7 @@ ret:
  *
  * @param user_id UID whose process data may be displayed.
  * @param pid Process ID to inspect.
- * @return Zero on success, or -1 if the process is unreadable or not owned
+ * @return 0 on success, -1 if the process is unreadable, 1 if not owned
  *         by @p user_id.
  */
 static int print_proc_status(uid_t user_id, long pid)
@@ -165,7 +165,6 @@ static int print_proc_status(uid_t user_id, long pid)
     int n = snprintf(path, sizeof(path), "/proc/%ld/status", pid);
     if (n < 0 || (size_t)n >= sizeof(path))
     {
-        perror("Invalid /proc/<pid>/status path");
         return -1;
     }
     
@@ -173,7 +172,6 @@ static int print_proc_status(uid_t user_id, long pid)
     FILE *proc_file = fopen(path, "r");
     if (proc_file == NULL)
     {
-        perror("Could not open /proc/PID/status for some process");
         return -1;
     }
 
@@ -181,6 +179,7 @@ static int print_proc_status(uid_t user_id, long pid)
     char buffer[4096];
     char field[36];
     char value[36];
+    int owner_est = 0;
 
     char name[24];
     strncpy(name, "N/A", 4);
@@ -227,16 +226,19 @@ static int print_proc_status(uid_t user_id, long pid)
             // Check if this is even a user's process
             else if (strncmp(field, "Uid", 4) == 0)
             {
+                owner_est = 1;
                 if (strtol(value, NULL, 10) != user_id)
                 {
                     fclose(proc_file);
-                    return -1;
+                    return 1;
                 }
             }
         }
     }
 
-    printf("%-7s %-7s %-20s %-15s %-12s %-4s\n", pid_str, ppid, name, state, mem, threads);
+    // Only print if an owner was established (and matches given UID)
+    if (owner_est == 1)
+        printf("%-7s %-7s %-20s %-15s %-12s %-4s\n", pid_str, ppid, name, state, mem, threads);
 
     fclose(proc_file);
 
@@ -543,10 +545,35 @@ static void print_user_pid_statuses(uid_t user_id)
     qsort(pid_arr, num_procs, sizeof(long), comp_ints);
 
     // Print PID info from sorted list
+    int error = 0;
+    int printed_procs = 0;
+    int print_return = 0;
     for (int i = 0; i < num_procs; i++)
     {
-        print_proc_status(user_id, pid_arr[i]);
+        print_return = print_proc_status(user_id, pid_arr[i]);
+        if (print_return == -1) // File open failed
+        {
+            error = 1;
+        }
+        else if (print_return == 0)
+        {
+            printed_procs++;
+            if (printed_procs == 30) 
+            {
+                printf("More processes not shown...\n");
+                goto exit;
+            }
+        }
     }
+
+exit:
+    if (error == 1)
+    {
+        printf("Error opening /proc/<PID>/status for some PID\n");
+    }
+
+    printf("\nProcesses Shown: %d\n", printed_procs);
+    printf("Press Enter to pause and give a command\n");
 
     free(pid_arr);
 }
